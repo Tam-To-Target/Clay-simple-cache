@@ -28,6 +28,7 @@ import {
   createProperty,
   HubspotApiError,
 } from "../services/hubspot-contacts.service";
+import { withCompanyToken } from "../relevance/company-token";
 import {
   resolveAssociationConfig,
   pickCompanies,
@@ -697,7 +698,7 @@ async function checkAssociationReadiness(
 
   let live: Array<Record<string, any>>;
   try {
-    live = await listProperties(portalId, cfg.object_type, token);
+    live = await withCompanyToken(token, (t) => listProperties(portalId, cfg.object_type, t));
   } catch (e) {
     return {
       enabled: true,
@@ -719,7 +720,9 @@ async function checkAssociationReadiness(
     let populated: number | undefined;
     if (exists) {
       try {
-        populated = await countObjectsWithProperty(portalId, cfg.object_type, prop, token);
+        populated = await withCompanyToken(token, (t) =>
+          countObjectsWithProperty(portalId, cfg.object_type, prop, t)
+        );
       } catch {
         // Informational only — never fail provisioning over a count.
       }
@@ -872,13 +875,8 @@ async function associateCompany(
     for (const attempt of attempts) {
       let candidates: CompanyCandidate[];
       try {
-        candidates = await searchObjectsByProperty(
-          target.portalId,
-          cfg.object_type,
-          attempt.property,
-          attempt.value,
-          wanted,
-          target.privateAppToken
+        candidates = await withCompanyToken(target.privateAppToken, (t) =>
+          searchObjectsByProperty(target.portalId, cfg.object_type, attempt.property, attempt.value, wanted, t)
         );
       } catch (e) {
         // A missing property on this portal is a config problem for THIS rung,
@@ -941,7 +939,9 @@ async function associateCompany(
         warning: `create_missing_company is on, but this signal has no name/domain/buyer id to create a company from.`,
       };
     }
-    const newId = await createObject(target.portalId, cfg.object_type, props, target.privateAppToken);
+    const newId = await withCompanyToken(target.privateAppToken, (t) =>
+      createObject(target.portalId, cfg.object_type, props, t)
+    );
     await linkCompanies(target, signalObjectId, [newId]);
     return {
       status: "associated",
@@ -987,13 +987,8 @@ async function previewAssociation(
   for (const attempt of attempts) {
     let candidates: CompanyCandidate[];
     try {
-      candidates = await searchObjectsByProperty(
-        target.portalId,
-        cfg.object_type,
-        attempt.property,
-        attempt.value,
-        wanted,
-        target.privateAppToken
+      candidates = await withCompanyToken(target.privateAppToken, (t) =>
+        searchObjectsByProperty(target.portalId, cfg.object_type, attempt.property, attempt.value, wanted, t)
       );
     } catch (e) {
       if (e instanceof HubspotApiError && e.status === 400) continue;
