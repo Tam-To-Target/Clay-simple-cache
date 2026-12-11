@@ -14,7 +14,7 @@
  * a custom tier ladder, provisioning creates exactly the properties that client's
  * push will write — the two can't drift.
  */
-import { resolveFieldMap, DEFAULT_FIELD_MAP } from "./hubspot-fields";
+import { resolveFieldMap, FIELD_NAMES } from "./hubspot-fields";
 import { resolveTiers } from "./validator";
 import type { RelevanceConfigDoc } from "./types";
 
@@ -62,7 +62,7 @@ const ENTITY_TYPES = [
  */
 const SIGNAL_STATUSES = ["New", "Actioned", "Saved", "Not Interested", "Attending", "Sponsoring"];
 
-/** One spec per canonical field in DEFAULT_FIELD_MAP. */
+/** One spec per canonical field in FIELD_NAMES (DEFAULT_FIELD_MAP + OPT_IN_FIELDS). */
 const SPECS: Record<string, Spec> = {
   name: {
     label: "Signal Name",
@@ -127,6 +127,12 @@ const SPECS: Record<string, Spec> = {
     description: "Full state name (buyer:stateName).",
     type: "string",
     fieldType: "text",
+  },
+  due_date: {
+    label: "Signal Due Date",
+    description: "RFP response deadline (op:due_date). Opt-in: written only when field_map.due_date is set.",
+    type: "datetime",
+    fieldType: "date",
   },
   added_date: {
     label: "Added to Bridge",
@@ -227,7 +233,7 @@ export function buildPropertyPlan(config: RelevanceConfigDoc): PropertyPlan {
 
   // ── The spine, from the resolved field map ────────────────────────────────
   const fieldMap = resolveFieldMap(push.field_map);
-  for (const canonical of Object.keys(DEFAULT_FIELD_MAP)) {
+  for (const canonical of FIELD_NAMES) {
     const propName = fieldMap[canonical];
     if (!propName) {
       skipped.push({ name: canonical, reason: "unmapped in field_map — the push will not write it" });

@@ -22,6 +22,7 @@ const signal = (over: any = {}) =>
         { name: "Buyer Name", key: "buyer:name" },
         { name: "Buyer State Name", key: "buyer:stateName" },
         { name: "Added", key: "op:added_date" },
+        { name: "Due Date", key: "op:due_date" },
         { name: "Contact First", key: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee:firstName" },
         { name: "Contact Email", key: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee:emailAddress" },
         { name: "Contact Title", key: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee:jobTitle" },
@@ -218,6 +219,27 @@ describe("buildSignalProperties", () => {
     const p = buildSignalProperties(fieldsOf(), trimmed, createOnly, true);
     expect(p).not.toHaveProperty("sb_contact_email");
     expect(p).toHaveProperty("sb_signal_id");
+  });
+});
+
+describe("due_date (opt-in)", () => {
+  const createOnly = new Set(DEFAULT_CREATE_ONLY_FIELDS);
+  const withDue = () => fieldsOf({ "Due Date": { value: "2026-12-30T22:00:00.123456789Z" } });
+
+  it("extracts op:due_date at millisecond precision", () => {
+    expect(withDue().due_date).toBe("2026-12-30T22:00:00.123Z");
+    expect(fieldsOf().due_date).toBeNull();
+  });
+
+  it("is NOT written with the default map (portals without sb_due_date must not 400)", () => {
+    const p = buildSignalProperties(withDue(), resolveFieldMap(), createOnly, true);
+    expect(p).not.toHaveProperty("sb_due_date");
+    expect(Object.values(DEFAULT_FIELD_MAP)).not.toContain("sb_due_date");
+  });
+
+  it("is written once the client maps it", () => {
+    const p = buildSignalProperties(withDue(), resolveFieldMap({ due_date: "sb_due_date" }), createOnly, false);
+    expect(p.sb_due_date).toBe("2026-12-30T22:00:00.123Z");
   });
 });
 

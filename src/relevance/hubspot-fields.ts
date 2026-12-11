@@ -37,7 +37,18 @@ export const DEFAULT_FIELD_MAP: Record<string, string> = {
   contact_phone: "sb_contact_phone",
 };
 
-export const FIELD_NAMES = Object.keys(DEFAULT_FIELD_MAP);
+/**
+ * Opt-in fields: extracted from every signal, but written only when the client's
+ * `hubspot_push.field_map` names a property for them. They are kept out of
+ * DEFAULT_FIELD_MAP so a portal that never created the property doesn't 400 the
+ * whole push. Value = the property name a client normally maps it to.
+ */
+export const OPT_IN_FIELDS: Record<string, string> = {
+  // RFP response deadline (op:due_date). Upciti v4 decays RFPs to 0 after it.
+  due_date: "sb_due_date",
+};
+
+export const FIELD_NAMES = [...Object.keys(DEFAULT_FIELD_MAP), ...Object.keys(OPT_IN_FIELDS)];
 
 /**
  * Fields written when the record is CREATED but never overwritten afterwards.
@@ -153,6 +164,7 @@ export function extractSignalFields(
     contact_title: contactField(signal, "jobTitle"),
     contact_email: contactField(signal, "emailAddress"),
     contact_phone: contactField(signal, "phoneNumber"),
+    due_date: toHubspotDateTime(signal.columns["op:due_date"]),
   };
 }
 
